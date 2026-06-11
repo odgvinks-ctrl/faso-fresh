@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  # Base de données PostgreSQL
+  postgres:
+    image: postgres:15-alpine
+    container_name: faso_fresh_db
+    environment:
+      POSTGRES_USER: fasofresh
+      POSTGRES_PASSWORD: fasofresh2026
+      POSTGRES_DB: fasofresh_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/migrations:/docker-entrypoint-initdb.d
+    networks:
+      - faso_network
+
+  # Cache Redis
+  redis:
+    image: redis:7-alpine
+    container_name: faso_fresh_redis
+    ports:
+      - "6379:6379"
+    networks:
+      - faso_network
+
+  # API Backend
+  backend:
+    build: ./backend
+    container_name: faso_fresh_api
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgresql://fasofresh:fasofresh2026@postgres:5432/fasofresh_db
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: faso_fresh_secret_2026
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    networks:
+      - faso_network
+
+  # Dashboard Admin
+  dashboard:
+    build: ./dashboard
+    container_name: faso_fresh_dashboard
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    volumes:
+      - ./dashboard:/app
+      - /app/node_modules
+    networks:
+      - faso_network
+
+volumes:
+  postgres_data:
+
+networks:
+  faso_network:
+    driver: bridge
